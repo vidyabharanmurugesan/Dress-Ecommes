@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Saree Bazaar</string>
+    <string name="tagline_atelier">Handloom Saree Marketplace</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="seller_phase_title">Seller Side</string>
+    <string name="seller_phase_desc">Upload saree listings, pin your Google Map store location, and track auto-loaded stock, incoming orders &amp; sales.</string>
+    <string name="buyer_phase_title">Buyer Side</string>
+    <string name="buyer_phase_desc">Scroll the 7 newest saree arrivals, browse collections, save favorites, and track deliveries.</string>
+    <string name="complete_signup_subtitle">Fill in your account details to unlock your portal. Account roles are permanently locked after setup.</string>
+</resources>

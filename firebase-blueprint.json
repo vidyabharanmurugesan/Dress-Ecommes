@@ -1,0 +1,532 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Seller or Buyer profile with immutable account role.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full user name of the seller or buyer."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified contact email ID of the seller or buyer."
+        },
+        "shopName": {
+          "type": "string",
+          "description": "Boutique brand name (for sellers) or primary delivery label (for buyers)."
+        },
+        "address": {
+          "type": "string",
+          "description": "Full street address of the seller boutique or buyer delivery location."
+        },
+        "city": {
+          "type": "string",
+          "description": "City or textile hub."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["seller", "buyer"],
+          "description": "Immutable account role locking the account strictly to Seller Side or Buyer Side."
+        },
+        "brandLogoKey": {
+          "type": "string",
+          "description": "Seller-only brand logo (curated emblem key or uploaded JPEG/PNG/WebP Base64 data URI up to 32KB; always empty string for buyers)."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Seller Google Map boutique latitude (0.0 if unset)."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Seller Google Map boutique longitude (0.0 if unset)."
+        },
+        "mapLocationLabel": {
+          "type": "string",
+          "description": "Human-readable Google Map store address or coordinates label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "shopName",
+        "address",
+        "city",
+        "phone",
+        "role",
+        "brandLogoKey",
+        "latitude",
+        "longitude",
+        "mapLocationLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SareeItem": {
+      "title": "SareeItem",
+      "description": "Saree listing managed by a Seller and browsed by Buyers in real time.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "description": "UID of the Seller who owns this saree SKU."
+        },
+        "sellerShopName": {
+          "type": "string",
+          "description": "Brand name of the Seller."
+        },
+        "sellerBrandLogoKey": {
+          "type": "string",
+          "description": "Seller brand logo emblem key or uploaded JPEG/PNG/WebP Base64 data URI."
+        },
+        "sellerEmail": {
+          "type": "string",
+          "description": "Seller contact email ID."
+        },
+        "sellerPhone": {
+          "type": "string",
+          "description": "Seller WhatsApp and contact phone number."
+        },
+        "sellerAddress": {
+          "type": "string",
+          "description": "Seller boutique address."
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the saree."
+        },
+        "fabric": {
+          "type": "string",
+          "description": "Silk or textile weave type."
+        },
+        "weaveOrigin": {
+          "type": "string",
+          "description": "Origin city or craft cluster."
+        },
+        "colorName": {
+          "type": "string",
+          "description": "Primary saree color name."
+        },
+        "blouseIncluded": {
+          "type": "boolean",
+          "description": "Whether a matching unstitched blouse piece is included."
+        },
+        "price": {
+          "type": "integer",
+          "description": "Selling price in INR."
+        },
+        "originalPrice": {
+          "type": "integer",
+          "description": "Original MRP in INR (>= price)."
+        },
+        "stockCount": {
+          "type": "integer",
+          "description": "Current available stock quantity in pieces."
+        },
+        "addedStockCount": {
+          "type": "integer",
+          "description": "Cumulative stock added/restocked by Seller for automatic inventory accounting."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the saree is live in the Buyer Marketplace."
+        },
+        "imageKey": {
+          "type": "string",
+          "description": "Seller-uploaded product photo Base64 data URI (up to 160KB) or bundled textile preset key."
+        },
+        "description": {
+          "type": "string",
+          "description": "Craftsmanship and zari border details."
+        },
+        "sellerLatitude": {
+          "type": "number",
+          "description": "Seller boutique Google Map latitude."
+        },
+        "sellerLongitude": {
+          "type": "number",
+          "description": "Seller boutique Google Map longitude."
+        },
+        "sellerMapLocation": {
+          "type": "string",
+          "description": "Human-readable Google Map location label for the Seller boutique."
+        },
+        "reviews": {
+          "type": "object",
+          "description": "Map of buyer UID to review record ({ buyerId, buyerName, rating, comment, updatedAtMillis }) stored in the saree document (max 50)."
+        },
+        "averageRating": {
+          "type": "number",
+          "description": "Computed average star rating (0.0 to 5.0) across buyer reviews."
+        },
+        "reviewCount": {
+          "type": "integer",
+          "description": "Total number of buyer reviews on this saree (0 to 50)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "sellerId",
+        "sellerShopName",
+        "sellerBrandLogoKey",
+        "sellerEmail",
+        "sellerAddress",
+        "title",
+        "fabric",
+        "weaveOrigin",
+        "colorName",
+        "blouseIncluded",
+        "price",
+        "originalPrice",
+        "stockCount",
+        "addedStockCount",
+        "published",
+        "imageKey",
+        "description",
+        "sellerLatitude",
+        "sellerLongitude",
+        "sellerMapLocation",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SareeOrder": {
+      "title": "SareeOrder",
+      "description": "Real-time saree order placed by a Buyer and fulfilled by the Seller.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "description": "Human-readable order code."
+        },
+        "sareeId": {
+          "type": "string",
+          "description": "Document ID of the ordered saree."
+        },
+        "sareeTitle": {
+          "type": "string",
+          "description": "Snapshot title of the saree."
+        },
+        "sareeImageKey": {
+          "type": "string",
+          "description": "Snapshot product photo data URI or visual preset key of the ordered saree."
+        },
+        "sellerId": {
+          "type": "string",
+          "description": "UID of the fulfilling Seller."
+        },
+        "sellerShopName": {
+          "type": "string",
+          "description": "Brand name of the fulfilling Seller."
+        },
+        "sellerPhone": {
+          "type": "string",
+          "description": "Seller WhatsApp and contact phone number."
+        },
+        "sellerBrandLogoKey": {
+          "type": "string",
+          "description": "Seller brand logo emblem key."
+        },
+        "buyerId": {
+          "type": "string",
+          "description": "UID of the Buyer who placed the order."
+        },
+        "buyerName": {
+          "type": "string",
+          "description": "Full name of the Buyer."
+        },
+        "buyerEmail": {
+          "type": "string",
+          "description": "Email ID of the Buyer."
+        },
+        "buyerPhone": {
+          "type": "string",
+          "description": "Contact phone number of the Buyer."
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "description": "Street / house delivery address."
+        },
+        "deliveryCity": {
+          "type": "string",
+          "description": "Delivery city."
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Number of sarees ordered."
+        },
+        "unitPrice": {
+          "type": "integer",
+          "description": "Saree unit selling price in INR."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Total order value (quantity * unitPrice) in INR."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "dispatched", "delivered", "cancelled"],
+          "description": "Fulfillment lifecycle status."
+        },
+        "sellerNote": {
+          "type": "string",
+          "description": "Dispatch or packing note added by the Seller."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was placed (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when order was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "sareeId",
+        "sareeTitle",
+        "sareeImageKey",
+        "sellerId",
+        "sellerShopName",
+        "sellerBrandLogoKey",
+        "buyerId",
+        "buyerName",
+        "buyerEmail",
+        "buyerPhone",
+        "deliveryAddress",
+        "deliveryCity",
+        "quantity",
+        "unitPrice",
+        "totalAmount",
+        "status",
+        "sellerNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "Buyer favorite saree saved for quick access.",
+      "type": "object",
+      "properties": {
+        "sareeId": {
+          "type": "string",
+          "description": "ID of the favorited saree."
+        },
+        "title": {
+          "type": "string",
+          "description": "Saree title."
+        },
+        "sellerShopName": {
+          "type": "string",
+          "description": "Seller shop name."
+        },
+        "price": {
+          "type": "integer",
+          "description": "Saree price in INR."
+        },
+        "imageKey": {
+          "type": "string",
+          "description": "Product photo data URI or visual preset key of the saree."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when wishlisted."
+        }
+      },
+      "required": [
+        "sareeId",
+        "title",
+        "sellerShopName",
+        "price",
+        "imageKey",
+        "createdAt"
+      ]
+    },
+    "SellerProfile": {
+      "title": "SellerProfile",
+      "description": "Publicly discoverable Seller boutique business information and contact details stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "sellerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Seller owning this boutique profile."
+        },
+        "ownerName": {
+          "type": "string",
+          "description": "Proprietor or master artisan name."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "Registered boutique or handloom brand name."
+        },
+        "tagline": {
+          "type": "string",
+          "description": "Short boutique tagline."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Boutique heritage story and weaving philosophy."
+        },
+        "specialtyWeaves": {
+          "type": "string",
+          "description": "Primary handloom weaves and textiles specialized in."
+        },
+        "yearsInBusiness": {
+          "type": "integer",
+          "description": "Years of boutique or weaving experience (0-200)."
+        },
+        "gstNumber": {
+          "type": "string",
+          "description": "Optional GSTIN or artisan registration ID."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Business contact email address."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Primary business phone number."
+        },
+        "whatsappNumber": {
+          "type": "string",
+          "description": "Dedicated WhatsApp Business inquiry phone number."
+        },
+        "websiteUrl": {
+          "type": "string",
+          "description": "Optional boutique website URL."
+        },
+        "instagramHandle": {
+          "type": "string",
+          "description": "Optional Instagram store handle."
+        },
+        "businessAddress": {
+          "type": "string",
+          "description": "Boutique storefront or weaving studio street address."
+        },
+        "city": {
+          "type": "string",
+          "description": "City or textile cluster."
+        },
+        "state": {
+          "type": "string",
+          "description": "State or region."
+        },
+        "pincode": {
+          "type": "string",
+          "description": "Postal PIN code."
+        },
+        "businessHours": {
+          "type": "string",
+          "description": "Store operating days and hours."
+        },
+        "brandLogoKey": {
+          "type": "string",
+          "description": "Boutique brand logo emblem key or uploaded image data URI."
+        },
+        "latitude": {
+          "type": "number",
+          "description": "Storefront GPS latitude."
+        },
+        "longitude": {
+          "type": "number",
+          "description": "Storefront GPS longitude."
+        },
+        "mapLocationLabel": {
+          "type": "string",
+          "description": "Human-readable Google Maps location label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the seller profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the seller profile was last updated."
+        }
+      },
+      "required": [
+        "sellerId",
+        "ownerName",
+        "businessName",
+        "tagline",
+        "bio",
+        "specialtyWeaves",
+        "yearsInBusiness",
+        "gstNumber",
+        "contactEmail",
+        "phone",
+        "whatsappNumber",
+        "websiteUrl",
+        "instagramHandle",
+        "businessAddress",
+        "city",
+        "state",
+        "pincode",
+        "businessHours",
+        "brandLogoKey",
+        "latitude",
+        "longitude",
+        "mapLocationLabel",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and immutable role ('seller' or 'buyer') keyed by auth UID."
+    },
+    "/sellerProfiles/{sellerId}": {
+      "schema": { "$ref": "#/entities/SellerProfile" },
+      "description": "Seller boutique contact details and business information keyed by Seller UID."
+    },
+    "/users/{userId}/wishlist/{sareeId}": {
+      "schema": { "$ref": "#/entities/WishlistItem" },
+      "description": "Buyer-private saved sarees synced in real time."
+    },
+    "/sarees/{sareeId}": {
+      "schema": { "$ref": "#/entities/SareeItem" },
+      "description": "Saree catalog managed strictly by Seller accounts and browsed by Buyers when published."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/SareeOrder" },
+      "description": "Live order pipeline connecting Buyers and Sellers."
+    }
+  }
+}

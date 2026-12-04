@@ -1,0 +1,6 @@
+{
+  "name": "Saree Bazaar",
+  "description": "Two-phase saree selling and boutique management platform with dedicated Owner and Seller portals, powered by Firebase Authentication and real-time Cloud Firestore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

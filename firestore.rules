@@ -1,0 +1,438 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidImageKey(key) {
+      return key in ['banarasi_crimson', 'kanjeevaram_emerald', 'organza_blush', 'boutique_gold'] ||
+             (key is string && key.size() <= 160000 && key.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidBrandLogoKey(key) {
+      return key in ['', 'lotus_loom', 'royal_peacock', 'zari_crown', 'temple_arch', 'rose_mandala', 'heritage_diamond'] ||
+             (key is string && key.size() <= 32000 && key.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function userRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isSellerAccount() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             userRole() == 'seller';
+    }
+
+    function isBuyerAccount() {
+      return isSignedIn() &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             userRole() == 'buyer';
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60 &&
+             data.email is string && data.email.size() >= 5 && data.email.size() <= 100 &&
+             data.shopName is string && data.shopName.size() >= 2 && data.shopName.size() <= 80 &&
+             data.address is string && data.address.size() >= 4 && data.address.size() <= 160 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.role in ['seller', 'buyer'] &&
+             ((data.role == 'seller' && isValidBrandLogoKey(data.brandLogoKey)) || (data.role == 'buyer' && data.brandLogoKey == '')) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.mapLocationLabel is string && data.mapLocationLabel.size() <= 140 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSellerProfile(data) {
+      return data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 60 &&
+             data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 80 &&
+             data.tagline is string && data.tagline.size() <= 120 &&
+             data.bio is string && data.bio.size() <= 500 &&
+             data.specialtyWeaves is string && data.specialtyWeaves.size() <= 140 &&
+             data.yearsInBusiness is int && data.yearsInBusiness >= 0 && data.yearsInBusiness <= 200 &&
+             data.gstNumber is string && data.gstNumber.size() <= 30 &&
+             data.contactEmail is string && data.contactEmail.size() >= 5 && data.contactEmail.size() <= 100 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 20 &&
+             data.websiteUrl is string && data.websiteUrl.size() <= 160 &&
+             data.instagramHandle is string && data.instagramHandle.size() <= 60 &&
+             data.businessAddress is string && data.businessAddress.size() >= 4 && data.businessAddress.size() <= 160 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 50 &&
+             data.state is string && data.state.size() <= 50 &&
+             data.pincode is string && data.pincode.size() <= 16 &&
+             data.businessHours is string && data.businessHours.size() <= 100 &&
+             isValidBrandLogoKey(data.brandLogoKey) &&
+             data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+             data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+             data.mapLocationLabel is string && data.mapLocationLabel.size() <= 140 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWishlistItem(data) {
+      return isValidId(data.sareeId) &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.sellerShopName is string && data.sellerShopName.size() >= 2 && data.sellerShopName.size() <= 80 &&
+             data.price is int && data.price >= 100 && data.price <= 600000 &&
+             isValidImageKey(data.imageKey) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidSareeReview(rev, expectedBuyerId) {
+      return rev is map &&
+             rev.keys().hasAll(['buyerId', 'buyerName', 'rating', 'comment', 'updatedAtMillis']) &&
+             rev.keys().hasOnly(['buyerId', 'buyerName', 'rating', 'comment', 'updatedAtMillis']) &&
+             rev.buyerId is string && rev.buyerId == expectedBuyerId &&
+             rev.buyerId.size() >= 1 && rev.buyerId.size() <= 128 &&
+             rev.buyerName is string && rev.buyerName.size() >= 2 && rev.buyerName.size() <= 60 &&
+             rev.rating is int && rev.rating >= 1 && rev.rating <= 5 &&
+             rev.comment is string && rev.comment.size() >= 3 && rev.comment.size() <= 300 &&
+             rev.updatedAtMillis is int && rev.updatedAtMillis > 0;
+    }
+
+    function isValidOptionalPhone(phone) {
+      return phone is string && phone.size() <= 20;
+    }
+
+    function isValidSaree(data) {
+      return data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerShopName is string && data.sellerShopName.size() >= 2 && data.sellerShopName.size() <= 80 &&
+             isValidBrandLogoKey(data.sellerBrandLogoKey) &&
+             data.sellerEmail is string && data.sellerEmail.size() <= 100 &&
+             (!('sellerPhone' in data) || isValidOptionalPhone(data.sellerPhone)) &&
+             data.sellerAddress is string && data.sellerAddress.size() <= 160 &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 80 &&
+             data.fabric is string && data.fabric.size() >= 2 && data.fabric.size() <= 40 &&
+             data.weaveOrigin is string && data.weaveOrigin.size() >= 2 && data.weaveOrigin.size() <= 40 &&
+             data.colorName is string && data.colorName.size() >= 2 && data.colorName.size() <= 40 &&
+             data.blouseIncluded is bool &&
+             data.price is int && data.price >= 100 && data.price <= 600000 &&
+             data.originalPrice is int && data.originalPrice >= data.price && data.originalPrice <= 700000 &&
+             data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 10000 &&
+             data.addedStockCount is int && data.addedStockCount >= data.stockCount && data.addedStockCount <= 100000 &&
+             data.published is bool &&
+             isValidImageKey(data.imageKey) &&
+             data.description is string && data.description.size() <= 300 &&
+             data.sellerLatitude is number && data.sellerLatitude >= -90 && data.sellerLatitude <= 90 &&
+             data.sellerLongitude is number && data.sellerLongitude >= -180 && data.sellerLongitude <= 180 &&
+             data.sellerMapLocation is string && data.sellerMapLocation.size() <= 140 &&
+             (!('reviews' in data) || (data.reviews is map && data.reviews.size() <= 50)) &&
+             (!('averageRating' in data) || (data.averageRating is number && data.averageRating >= 0 && data.averageRating <= 5)) &&
+             (!('reviewCount' in data) || (data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 50)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOrder(data) {
+      return data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 24 &&
+             isValidId(data.sareeId) &&
+             data.sareeTitle is string && data.sareeTitle.size() >= 3 && data.sareeTitle.size() <= 80 &&
+             isValidImageKey(data.sareeImageKey) &&
+             data.sellerId is string && data.sellerId.size() >= 1 && data.sellerId.size() <= 128 &&
+             data.sellerShopName is string && data.sellerShopName.size() >= 2 && data.sellerShopName.size() <= 80 &&
+             (!('sellerPhone' in data) || isValidOptionalPhone(data.sellerPhone)) &&
+             isValidBrandLogoKey(data.sellerBrandLogoKey) &&
+             data.buyerId is string && data.buyerId.size() >= 1 && data.buyerId.size() <= 128 &&
+             data.buyerName is string && data.buyerName.size() >= 2 && data.buyerName.size() <= 60 &&
+             data.buyerEmail is string && data.buyerEmail.size() >= 5 && data.buyerEmail.size() <= 100 &&
+             data.buyerPhone is string && data.buyerPhone.size() >= 7 && data.buyerPhone.size() <= 20 &&
+             data.deliveryAddress is string && data.deliveryAddress.size() >= 4 && data.deliveryAddress.size() <= 160 &&
+             data.deliveryCity is string && data.deliveryCity.size() >= 2 && data.deliveryCity.size() <= 50 &&
+             data.quantity is int && data.quantity >= 1 && data.quantity <= 100 &&
+             data.unitPrice is int && data.unitPrice >= 100 && data.unitPrice <= 600000 &&
+             data.totalAmount is int && data.totalAmount == data.quantity * data.unitPrice &&
+             data.status in ['pending', 'confirmed', 'dispatched', 'delivered', 'cancelled'] &&
+             data.sellerNote is string && data.sellerNote.size() <= 200 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- 1. USERS COLLECTION (Private PII & Immutable Account Role) ---
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'shopName', 'address', 'city', 'phone', 'role',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'shopName', 'address', 'city', 'phone', 'role',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel', 'createdAt', 'updatedAt'
+                       ]);
+
+      // Role is IMMUTABLE after signup — Seller accounts cannot become Buyer accounts and vice versa.
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'shopName', 'address', 'city', 'phone',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      // Buyer Wishlist Subcollection
+      match /wishlist/{sareeId} {
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow get, delete: if isSignedIn() && isValidId(sareeId) && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(sareeId) &&
+                         request.auth.uid == userId &&
+                         isValidWishlistItem(incoming()) &&
+                         incoming().sareeId == sareeId &&
+                         incoming().keys().hasAll(['sareeId', 'title', 'sellerShopName', 'price', 'imageKey', 'createdAt']) &&
+                         incoming().keys().hasOnly(['sareeId', 'title', 'sellerShopName', 'price', 'imageKey', 'createdAt']) &&
+                         isBuyerAccount();
+        allow update: if false;
+      }
+    }
+
+    // --- 1B. SELLER PROFILES COLLECTION (Contact Details & Business Information) ---
+    match /sellerProfiles/{sellerId} {
+      allow get: if isSignedIn() && isValidId(sellerId);
+
+      allow list: if isSignedIn() && resource.data.sellerId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(sellerId) &&
+                       request.auth.uid == sellerId &&
+                       isSellerAccount() &&
+                       isValidSellerProfile(incoming()) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'sellerId', 'ownerName', 'businessName', 'tagline', 'bio',
+                         'specialtyWeaves', 'yearsInBusiness', 'gstNumber',
+                         'contactEmail', 'phone', 'whatsappNumber', 'websiteUrl', 'instagramHandle',
+                         'businessAddress', 'city', 'state', 'pincode', 'businessHours',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'sellerId', 'ownerName', 'businessName', 'tagline', 'bio',
+                         'specialtyWeaves', 'yearsInBusiness', 'gstNumber',
+                         'contactEmail', 'phone', 'whatsappNumber', 'websiteUrl', 'instagramHandle',
+                         'businessAddress', 'city', 'state', 'pincode', 'businessHours',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel',
+                         'createdAt', 'updatedAt'
+                       ]);
+
+      allow update: if isSignedIn() &&
+                       isValidId(sellerId) &&
+                       request.auth.uid == sellerId &&
+                       isSellerAccount() &&
+                       isValidSellerProfile(incoming()) &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'ownerName', 'businessName', 'tagline', 'bio',
+                         'specialtyWeaves', 'yearsInBusiness', 'gstNumber',
+                         'contactEmail', 'phone', 'whatsappNumber', 'websiteUrl', 'instagramHandle',
+                         'businessAddress', 'city', 'state', 'pincode', 'businessHours',
+                         'brandLogoKey', 'latitude', 'longitude', 'mapLocationLabel',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       isValidId(sellerId) &&
+                       request.auth.uid == sellerId &&
+                       isSellerAccount();
+    }
+
+    // --- 2. SAREES COLLECTION (Strict Seller Ownership for Writes, Published Marketplace for Reads) ---
+    match /sarees/{sareeId} {
+      allow get: if isSignedIn() &&
+                    isValidId(sareeId) &&
+                    (existing().sellerId == request.auth.uid || existing().published == true);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.sellerId == request.auth.uid || resource.data.published == true);
+
+      allow create: if isSignedIn() &&
+                       isValidId(sareeId) &&
+                       isValidSaree(incoming()) &&
+                       incoming().sellerId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'sellerId', 'sellerShopName', 'sellerBrandLogoKey', 'sellerEmail', 'sellerAddress',
+                         'title', 'fabric', 'weaveOrigin', 'colorName',
+                         'blouseIncluded', 'price', 'originalPrice', 'stockCount', 'addedStockCount', 'published',
+                         'imageKey', 'description', 'sellerLatitude', 'sellerLongitude', 'sellerMapLocation',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'sellerId', 'sellerShopName', 'sellerBrandLogoKey', 'sellerEmail', 'sellerPhone', 'sellerAddress',
+                         'title', 'fabric', 'weaveOrigin', 'colorName',
+                         'blouseIncluded', 'price', 'originalPrice', 'stockCount', 'addedStockCount', 'published',
+                         'imageKey', 'description', 'sellerLatitude', 'sellerLongitude', 'sellerMapLocation',
+                         'reviews', 'averageRating', 'reviewCount',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       (!('reviews' in incoming()) || incoming().reviews.size() == 0) &&
+                       (!('reviewCount' in incoming()) || incoming().reviewCount == 0) &&
+                       (!('averageRating' in incoming()) || incoming().averageRating == 0) &&
+                       isSellerAccount();
+
+      allow update: if isSignedIn() &&
+                       isValidId(sareeId) &&
+                       isValidSaree(incoming()) &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (
+                           existing().sellerId == request.auth.uid &&
+                           isSellerAccount() && (
+                             // Action 1: Seller updates saree details, pricing, stock, map location, WhatsApp phone, or publish status
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'sellerShopName', 'sellerBrandLogoKey', 'sellerEmail', 'sellerPhone', 'sellerAddress',
+                               'title', 'fabric', 'weaveOrigin', 'colorName',
+                               'blouseIncluded', 'price', 'originalPrice', 'stockCount', 'addedStockCount',
+                               'published', 'imageKey', 'description',
+                               'sellerLatitude', 'sellerLongitude', 'sellerMapLocation', 'updatedAt'
+                             ]) ||
+                             // Action 2: Seller adjusts stock / restocks or atomic order deduction
+                             incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'addedStockCount', 'updatedAt']) ||
+                             incoming().diff(existing()).affectedKeys().hasOnly(['stockCount', 'updatedAt'])
+                           )
+                         ) ||
+                         // Action 3: Buyer submits, edits, or removes ONLY their own review in the product document
+                         (
+                           isBuyerAccount() &&
+                           existing().published == true &&
+                           incoming().price == existing().price &&
+                           incoming().stockCount == existing().stockCount &&
+                           incoming().published == existing().published &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'reviews', 'averageRating', 'reviewCount', 'updatedAt'
+                           ]) &&
+                           incoming().reviews is map &&
+                           incoming().reviews.size() <= 50 &&
+                           incoming().reviewCount is int &&
+                           incoming().reviewCount == incoming().reviews.size() &&
+                           incoming().averageRating is number &&
+                           incoming().averageRating >= 0 && incoming().averageRating <= 5 &&
+                           (
+                             !('reviews' in existing())
+                               ? (
+                                   incoming().reviews.keys().hasOnly([request.auth.uid]) &&
+                                   (request.auth.uid in incoming().reviews) &&
+                                   isValidSareeReview(incoming().reviews[request.auth.uid], request.auth.uid)
+                                 )
+                               : (
+                                   incoming().reviews.diff(existing().reviews).affectedKeys().hasOnly([request.auth.uid]) &&
+                                   (
+                                     !(request.auth.uid in incoming().reviews) ||
+                                     isValidSareeReview(incoming().reviews[request.auth.uid], request.auth.uid)
+                                   )
+                                 )
+                           )
+                         )
+                       );
+
+      allow delete: if isSignedIn() &&
+                       isValidId(sareeId) &&
+                       existing().sellerId == request.auth.uid &&
+                       isSellerAccount();
+    }
+
+    // --- 3. ORDERS COLLECTION (Strict Buyer Create <-> Seller Fulfillment) ---
+    match /orders/{orderId} {
+      allow get: if isSignedIn() &&
+                    isValidId(orderId) &&
+                    (existing().buyerId == request.auth.uid || existing().sellerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+                     (resource.data.buyerId == request.auth.uid || resource.data.sellerId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().buyerId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll([
+                         'orderNumber', 'sareeId', 'sareeTitle', 'sareeImageKey', 'sellerId', 'sellerShopName', 'sellerBrandLogoKey',
+                         'buyerId', 'buyerName', 'buyerEmail', 'buyerPhone', 'deliveryAddress', 'deliveryCity',
+                         'quantity', 'unitPrice', 'totalAmount', 'status',
+                         'sellerNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'orderNumber', 'sareeId', 'sareeTitle', 'sareeImageKey', 'sellerId', 'sellerShopName', 'sellerPhone', 'sellerBrandLogoKey',
+                         'buyerId', 'buyerName', 'buyerEmail', 'buyerPhone', 'deliveryAddress', 'deliveryCity',
+                         'quantity', 'unitPrice', 'totalAmount', 'status',
+                         'sellerNote', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isBuyerAccount() &&
+                       exists(/databases/$(database)/documents/sarees/$(incoming().sareeId)) &&
+                       get(/databases/$(database)/documents/sarees/$(incoming().sareeId)).data.sellerId == incoming().sellerId &&
+                       get(/databases/$(database)/documents/sarees/$(incoming().sareeId)).data.published == true &&
+                       get(/databases/$(database)/documents/sarees/$(incoming().sareeId)).data.price == incoming().unitPrice;
+
+      allow update: if isSignedIn() &&
+                       isValidId(orderId) &&
+                       isValidOrder(incoming()) &&
+                       incoming().orderNumber == existing().orderNumber &&
+                       incoming().sareeId == existing().sareeId &&
+                       incoming().sellerId == existing().sellerId &&
+                       incoming().buyerId == existing().buyerId &&
+                       incoming().unitPrice == existing().unitPrice &&
+                       incoming().quantity == existing().quantity &&
+                       incoming().totalAmount == existing().totalAmount &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'delivered' &&
+                       existing().status != 'cancelled' && (
+                         // Action 1: Seller advances fulfillment status and updates sellerNote
+                         (
+                           existing().sellerId == request.auth.uid &&
+                           isSellerAccount() &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sellerNote', 'updatedAt']) &&
+                           (
+                             (existing().status == 'pending' && incoming().status in ['confirmed', 'cancelled']) ||
+                             (existing().status == 'confirmed' && incoming().status in ['dispatched', 'cancelled']) ||
+                             (existing().status == 'dispatched' && incoming().status == 'delivered')
+                           )
+                         ) ||
+                         // Action 2: Buyer cancels their own pending order
+                         (
+                           existing().buyerId == request.auth.uid &&
+                           isBuyerAccount() &&
+                           existing().status == 'pending' &&
+                           incoming().status == 'cancelled' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if false;
+    }
+  }
+}
