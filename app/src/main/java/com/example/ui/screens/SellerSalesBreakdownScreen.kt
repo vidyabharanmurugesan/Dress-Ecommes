@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.ExpandLess
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.filled.FilterAltOff
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -307,7 +307,7 @@ fun SellerSalesBreakdownScreen(
                                     title = "Filtered Sales",
                                     value = formatInr(filteredRevenue),
                                     subtitle = "${filteredActiveTransactions.size} revenue order(s)",
-                                    icon = Icons.Filled.TrendingUp,
+                                    icon = Icons.AutoMirrored.Filled.TrendingUp,
                                     accentColor = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.weight(1f)
                                 )

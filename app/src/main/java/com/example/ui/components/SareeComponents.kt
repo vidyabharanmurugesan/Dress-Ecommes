@@ -74,6 +74,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -107,6 +108,7 @@ import com.example.data.model.SareeImageKey
 import com.example.data.model.SareeItem
 import com.example.data.model.UserProfile
 import com.example.data.model.isUploadedBrandLogoValue
+import com.example.data.whatsapp.normalizeWhatsAppNumber
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
@@ -690,6 +692,7 @@ fun BuyerOrderSheet(
     saree: SareeItem,
     profile: UserProfile,
     isBusy: Boolean,
+    resolvedSellerPhone: String = saree.sellerPhone,
     onDismiss: () -> Unit,
     onConfirmOrder: (
         buyerName: String,
@@ -697,7 +700,9 @@ fun BuyerOrderSheet(
         buyerPhone: String,
         deliveryAddress: String,
         deliveryCity: String,
-        quantity: Long
+        quantity: Long,
+        autoSendWhatsApp: Boolean,
+        buyerWhatsAppNote: String
     ) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -707,6 +712,14 @@ fun BuyerOrderSheet(
     var deliveryAddress by remember { mutableStateOf(profile.resolvedAddress()) }
     var deliveryCity by remember { mutableStateOf(profile.city) }
     var quantity by remember { mutableLongStateOf(1L) }
+    var buyerWhatsAppNote by remember { mutableStateOf("") }
+    val hasValidSellerPhone = normalizeWhatsAppNumber(resolvedSellerPhone) != null
+    var autoSendWhatsApp by remember(saree.id) { mutableStateOf(hasValidSellerPhone) }
+    LaunchedEffect(hasValidSellerPhone) {
+        if (hasValidSellerPhone) {
+            autoSendWhatsApp = true
+        }
+    }
     var validationError by remember { mutableStateOf<String?>(null) }
 
     val maxOrderable = saree.stockCount.coerceIn(1L, 100L)
@@ -841,6 +854,26 @@ fun BuyerOrderSheet(
                     .testTag("order_address_input")
             )
 
+            OutlinedTextField(
+                value = buyerWhatsAppNote,
+                onValueChange = { buyerWhatsAppNote = it.take(160) },
+                label = { Text("Note for Seller on WhatsApp (Optional)") },
+                placeholder = { Text("e.g., Blouse fall/pico stitching or gift wrap request") },
+                minLines = 1,
+                maxLines = 2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("order_whatsapp_note_input")
+            )
+
+            AutoWhatsAppSellerToggleCard(
+                shopName = saree.sellerShopName,
+                sellerPhone = resolvedSellerPhone,
+                checked = autoSendWhatsApp,
+                onCheckedChange = { autoSendWhatsApp = it },
+                testTag = "checkout_auto_whatsapp_card"
+            )
+
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
                 shape = MaterialTheme.shapes.medium
@@ -889,7 +922,9 @@ fun BuyerOrderSheet(
                             buyerPhone,
                             deliveryAddress,
                             deliveryCity,
-                            quantity
+                            quantity,
+                            autoSendWhatsApp && hasValidSellerPhone,
+                            buyerWhatsAppNote.trim()
                         )
                     }
                 },
@@ -899,7 +934,13 @@ fun BuyerOrderSheet(
                     .heightIn(min = 52.dp)
                     .testTag("confirm_place_order_button")
             ) {
-                Text("Place Order • ${formatInr(totalAmount)}")
+                Text(
+                    if (autoSendWhatsApp && hasValidSellerPhone) {
+                        "Place Order & Notify Seller • ${formatInr(totalAmount)}"
+                    } else {
+                        "Place Order • ${formatInr(totalAmount)}"
+                    }
+                )
             }
         }
     }

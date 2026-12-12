@@ -77,6 +77,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -102,6 +103,9 @@ import com.example.data.model.SareeOrder
 import com.example.data.model.SellerProfile
 import com.example.data.model.UserProfile
 import com.example.data.notifications.SellerOrderNotifier
+import com.example.data.whatsapp.buildSellerOrderUpdateWhatsAppMessage
+import com.example.data.whatsapp.normalizeWhatsAppNumber
+import com.example.data.whatsapp.openWhatsAppChat
 import com.example.ui.components.AddEditSareeSheet
 import com.example.ui.components.MetricTile
 import com.example.ui.components.OrderStatusPill
@@ -110,6 +114,8 @@ import com.example.ui.components.SalesBreakdownTarget
 import com.example.ui.components.SareeArtworkImage
 import com.example.ui.components.SellerMapLocationDialog
 import com.example.ui.components.SellerSalesVolumeChartsCard
+import com.example.ui.components.WhatsAppCompactButton
+import com.example.ui.components.WhatsAppQuickIconButton
 import com.example.ui.components.formatInr
 import com.example.ui.viewmodel.UiState
 import java.util.Locale
@@ -528,6 +534,10 @@ fun SellerDashboardScreen(
                 }
             )
         }
+        val hasValidBuyerPhone = normalizeWhatsAppNumber(order.buyerPhone) != null
+        var notifyBuyerWhatsApp by remember(order.id, nextStatus) {
+            mutableStateOf(hasValidBuyerPhone && nextStatus != OrderStatus.CANCELLED)
+        }
         AlertDialog(
             onDismissRequest = { orderForNote = null },
             title = { Text("${nextStatus.displayLabel} Order ${order.orderNumber}") },
@@ -546,12 +556,48 @@ fun SellerDashboardScreen(
                             .fillMaxWidth()
                             .testTag("seller_order_note_input")
                     )
+                    if (hasValidBuyerPhone) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Notify Buyer via WhatsApp",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Send ${nextStatus.displayLabel.lowercase()} update to ${order.buyerPhone}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = notifyBuyerWhatsApp,
+                                onCheckedChange = { notifyBuyerWhatsApp = it },
+                                modifier = Modifier.testTag("seller_notify_buyer_whatsapp_switch")
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
                         onAdvanceOrderStatus(order, nextStatus, noteText)
+                        if (notifyBuyerWhatsApp && hasValidBuyerPhone) {
+                            openWhatsAppChat(
+                                context = context,
+                                rawPhone = order.buyerPhone,
+                                message = buildSellerOrderUpdateWhatsAppMessage(
+                                    order = order,
+                                    status = nextStatus,
+                                    customNote = noteText
+                                )
+                            )
+                        }
                         orderForNote = null
                     },
                     modifier = Modifier.testTag("confirm_seller_order_action")
@@ -1579,8 +1625,15 @@ private fun SellerOrderCard(
             if (!status.isTerminal) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    WhatsAppQuickIconButton(
+                        sellerPhone = order.buyerPhone,
+                        prefilledMessage = buildSellerOrderUpdateWhatsAppMessage(order),
+                        contentDescription = "Message buyer ${order.buyerName} on WhatsApp",
+                        testTag = "seller_order_whatsapp_${order.id}"
+                    )
                     val nextStatus = when (status) {
                         OrderStatus.PENDING -> OrderStatus.CONFIRMED
                         OrderStatus.CONFIRMED -> OrderStatus.DISPATCHED
@@ -1614,6 +1667,14 @@ private fun SellerOrderCard(
                         }
                     }
                 }
+            } else {
+                WhatsAppCompactButton(
+                    sellerPhone = order.buyerPhone,
+                    prefilledMessage = buildSellerOrderUpdateWhatsAppMessage(order),
+                    label = "WhatsApp Buyer (${order.buyerName})",
+                    testTag = "seller_order_whatsapp_${order.id}",
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

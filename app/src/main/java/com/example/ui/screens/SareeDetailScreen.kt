@@ -99,6 +99,7 @@ import com.example.data.model.SareeImageKey
 import com.example.data.model.SareeItem
 import com.example.data.model.SellerProfile
 import com.example.data.whatsapp.buildSareeWhatsAppInquiry
+import com.example.data.whatsapp.resolveSellerWhatsAppPhone
 import com.example.ui.components.BrandLogoBadge
 import com.example.ui.components.BuyerSellerBoutiqueSheet
 import com.example.ui.components.SareeArtworkImage
@@ -523,9 +524,13 @@ fun SareeDetailScreen(
                 }
 
                 // Contact Seller on WhatsApp Card
+                val detailSellerPhone = resolveSellerWhatsAppPhone(
+                    liveSellerProfile?.resolvedWhatsApp().orEmpty(),
+                    saree.sellerPhone
+                )
                 WhatsAppSellerBannerCard(
-                    shopName = saree.sellerShopName,
-                    sellerPhone = saree.sellerPhone,
+                    shopName = liveSellerProfile?.businessName?.ifBlank { saree.sellerShopName } ?: saree.sellerShopName,
+                    sellerPhone = detailSellerPhone,
                     prefilledMessage = buildSareeWhatsAppInquiry(saree = saree, buyerName = buyerName),
                     testTag = "detail_whatsapp_seller_card"
                 )

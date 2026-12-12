@@ -71,17 +71,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SareeItem
 import com.example.data.model.SareeOrder
 import com.example.data.model.SellerProfile
 import com.example.data.model.UserProfile
 import com.example.data.model.WishlistItem
+import com.example.data.whatsapp.buildAutoBuyerOrderWhatsAppMessage
+import com.example.data.whatsapp.normalizeWhatsAppNumber
+import com.example.data.whatsapp.openWhatsAppChat
+import com.example.data.whatsapp.resolveSellerWhatsAppPhone
 import com.example.ui.components.BrandLogoBadge
 import com.example.ui.components.BuyerOrderSheet
+import com.example.ui.components.OrderPlacedWhatsAppDialog
 import com.example.ui.components.PortalTopBar
 import com.example.ui.components.SareeArtworkImage
 import com.example.ui.components.SareeCatalogEmptyCard
@@ -98,6 +105,16 @@ import com.example.ui.components.sortedByOption
 import com.example.ui.viewmodel.UiState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+
+private data class OrderWhatsAppDispatchState(
+    val orderNumber: String,
+    val sareeTitle: String,
+    val shopName: String,
+    val sellerPhone: String,
+    val whatsAppMessage: String,
+    val autoLaunchAttempted: Boolean,
+    val launchErrorMessage: String?
+)
 
 enum class BuyerTab(val label: String) {
     MARKETPLACE("Explore"),
@@ -128,13 +145,15 @@ fun BuyerMarketplaceScreen(
         deliveryAddress: String,
         deliveryCity: String,
         quantity: Long,
-        onComplete: () -> Unit
+        resolvedSellerPhone: String,
+        onComplete: (orderNumber: String) -> Unit
     ) -> Unit,
     onCancelOrder: (SareeOrder) -> Unit,
     onObserveSellerProfile: (String) -> Flow<SellerProfile?> = { flowOf(null) },
     onSubmitReview: (sareeId: String, rating: Int, comment: String, isUpdate: Boolean) -> Unit = { _, _, _, _ -> },
     onDeleteReview: (sareeId: String) -> Unit = {}
 ) {
+    val context = LocalContext.current
     var selectedTab by rememberSaveable { mutableStateOf(BuyerTab.MARKETPLACE) }
     var globalQuery by rememberSaveable { mutableStateOf("") }
     var fabricFilter by rememberSaveable { mutableStateOf("All") }
@@ -142,6 +161,7 @@ fun BuyerMarketplaceScreen(
     var selectedDetailSareeId by rememberSaveable { mutableStateOf<String?>(null) }
     var fallbackDetailSaree by remember { mutableStateOf<SareeItem?>(null) }
     var orderSaree by remember { mutableStateOf<SareeItem?>(null) }
+    var completedOrderWhatsApp by remember { mutableStateOf<OrderWhatsAppDispatchState?>(null) }
 
     LaunchedEffect(openOrderHistorySignal) {
         if (openOrderHistorySignal > 0) {
@@ -476,12 +496,22 @@ fun BuyerMarketplaceScreen(
     }
 
     orderSaree?.let { saree ->
+        val sellerProfileFlow = remember(saree.sellerId) { onObserveSellerProfile(saree.sellerId) }
+        val liveSellerProfile by sellerProfileFlow.collectAsStateWithLifecycle(initialValue = null)
+        val resolvedSellerPhone = resolveSellerWhatsAppPhone(
+            liveSellerProfile?.resolvedWhatsApp().orEmpty(),
+            saree.sellerPhone
+        )
+        val resolvedShopName = liveSellerProfile?.businessName?.ifBlank { saree.sellerShopName }
+            ?: saree.sellerShopName
+
         BuyerOrderSheet(
-            saree = saree,
+            saree = saree.copy(sellerShopName = resolvedShopName),
             profile = profile,
             isBusy = isBusy,
+            resolvedSellerPhone = resolvedSellerPhone,
             onDismiss = { orderSaree = null },
-            onConfirmOrder = { buyerName, buyerEmail, buyerPhone, deliveryAddress, deliveryCity, qty ->
+            onConfirmOrder = { buyerName, buyerEmail, buyerPhone, deliveryAddress, deliveryCity, qty, autoSendWhatsApp, buyerWhatsAppNote ->
                 onPlaceOrder(
                     saree,
                     buyerName,
@@ -489,14 +519,63 @@ fun BuyerMarketplaceScreen(
                     buyerPhone,
                     deliveryAddress,
                     deliveryCity,
-                    qty
-                ) {
+                    qty,
+                    resolvedSellerPhone
+                ) { orderNumber ->
                     orderSaree = null
                     selectedDetailSareeId = null
                     fallbackDetailSaree = null
                     selectedTab = BuyerTab.ORDERS
+
+                    val whatsAppMessage = buildAutoBuyerOrderWhatsAppMessage(
+                        orderNumber = orderNumber,
+                        saree = saree.copy(sellerShopName = resolvedShopName),
+                        quantity = qty,
+                        totalAmount = qty * saree.price,
+                        buyerName = buyerName,
+                        buyerPhone = buyerPhone,
+                        buyerEmail = buyerEmail,
+                        deliveryAddress = deliveryAddress,
+                        deliveryCity = deliveryCity,
+                        buyerNote = buyerWhatsAppNote
+                    )
+                    val launchError = if (autoSendWhatsApp && normalizeWhatsAppNumber(resolvedSellerPhone) != null) {
+                        openWhatsAppChat(
+                            context = context,
+                            rawPhone = resolvedSellerPhone,
+                            message = whatsAppMessage
+                        ).exceptionOrNull()?.localizedMessage
+                    } else {
+                        null
+                    }
+                    completedOrderWhatsApp = OrderWhatsAppDispatchState(
+                        orderNumber = orderNumber,
+                        sareeTitle = saree.title,
+                        shopName = resolvedShopName,
+                        sellerPhone = resolvedSellerPhone,
+                        whatsAppMessage = whatsAppMessage,
+                        autoLaunchAttempted = autoSendWhatsApp && normalizeWhatsAppNumber(resolvedSellerPhone) != null,
+                        launchErrorMessage = launchError
+                    )
                 }
             }
+        )
+    }
+
+    completedOrderWhatsApp?.let { dispatch ->
+        OrderPlacedWhatsAppDialog(
+            orderNumber = dispatch.orderNumber,
+            sareeTitle = dispatch.sareeTitle,
+            shopName = dispatch.shopName,
+            sellerPhone = dispatch.sellerPhone,
+            whatsAppMessage = dispatch.whatsAppMessage,
+            autoLaunchAttempted = dispatch.autoLaunchAttempted,
+            launchErrorMessage = dispatch.launchErrorMessage,
+            onViewOrderHistory = {
+                completedOrderWhatsApp = null
+                selectedTab = BuyerTab.ORDERS
+            },
+            onDismiss = { completedOrderWhatsApp = null }
         )
     }
 }

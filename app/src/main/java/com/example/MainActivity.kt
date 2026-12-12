@@ -384,7 +384,7 @@ private fun AuthenticatedWorkspace(
                                     viewModel.toggleWishlist(saree, isWishlisted)
                                 },
                                 onClearWishlist = { viewModel.clearWishlist() },
-                                onPlaceOrder = { saree, buyerName, buyerEmail, buyerPhone, address, city, qty, onComplete ->
+                                onPlaceOrder = { saree, buyerName, buyerEmail, buyerPhone, address, city, qty, resolvedSellerPhone, onComplete ->
                                     viewModel.placeOrder(
                                         saree = saree,
                                         buyerName = buyerName,
@@ -393,6 +393,7 @@ private fun AuthenticatedWorkspace(
                                         deliveryAddress = address,
                                         deliveryCity = city,
                                         quantity = qty,
+                                        resolvedSellerPhone = resolvedSellerPhone,
                                         onComplete = onComplete
                                     )
                                 },

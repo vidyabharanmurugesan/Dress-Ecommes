@@ -506,7 +506,8 @@ class SareeBazaarViewModel(
         deliveryAddress: String,
         deliveryCity: String,
         quantity: Long,
-        onComplete: () -> Unit = {}
+        resolvedSellerPhone: String = saree.sellerPhone,
+        onComplete: (orderNumber: String) -> Unit = {}
     ) {
         viewModelScope.launch {
             _isBusy.value = true
@@ -517,12 +518,13 @@ class SareeBazaarViewModel(
                 buyerPhone = buyerPhone,
                 deliveryAddress = deliveryAddress,
                 deliveryCity = deliveryCity,
-                quantity = quantity
+                quantity = quantity,
+                resolvedSellerPhone = resolvedSellerPhone
             )
             _isBusy.value = false
             result.onSuccess { orderNum ->
                 _feedbackMessage.value = "Order $orderNum placed with ${saree.sellerShopName}!"
-                onComplete()
+                onComplete(orderNum)
             }.onFailure { err ->
                 _feedbackMessage.value = err.localizedMessage ?: "Failed to place order"
             }

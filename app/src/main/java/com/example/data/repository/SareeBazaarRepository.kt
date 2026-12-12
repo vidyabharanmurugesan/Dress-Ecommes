@@ -357,7 +357,11 @@ class SareeBazaarRepository(
                         batch.update(
                             doc.reference,
                             mapOf(
+                                "sellerShopName" to cleanShop,
+                                "sellerBrandLogoKey" to cleanLogoKey,
+                                "sellerEmail" to cleanEmail,
                                 "sellerPhone" to cleanPhone,
+                                "sellerAddress" to cleanAddress,
                                 "updatedAt" to FieldValue.serverTimestamp()
                             )
                         )
@@ -1019,7 +1023,8 @@ class SareeBazaarRepository(
         buyerPhone: String,
         deliveryAddress: String,
         deliveryCity: String,
-        quantity: Long
+        quantity: Long,
+        resolvedSellerPhone: String = saree.sellerPhone
     ): Result<String> {
         var docPath = "orders"
         return try {
@@ -1035,6 +1040,7 @@ class SareeBazaarRepository(
             val cleanAddress = deliveryAddress.trim()
             val cleanCity = deliveryCity.trim()
             val cleanLogo = sanitizeBrandLogoValue(saree.sellerBrandLogoKey, allowDefault = false)
+            val cleanSellerPhone = resolvedSellerPhone.ifBlank { saree.sellerPhone }.trim().take(20)
 
             require(cleanBuyer.length in 2..60) { "Full name must be 2–60 characters." }
             require(cleanEmail.length in 5..100 && cleanEmail.contains("@")) {
@@ -1056,7 +1062,7 @@ class SareeBazaarRepository(
                 "sareeImageKey" to sanitizeSareeImageValue(saree.resolvedImageRaw()),
                 "sellerId" to saree.sellerId,
                 "sellerShopName" to saree.sellerShopName,
-                "sellerPhone" to saree.sellerPhone.trim().take(20),
+                "sellerPhone" to cleanSellerPhone,
                 "sellerBrandLogoKey" to cleanLogo,
                 "buyerId" to uid,
                 "buyerName" to cleanBuyer,
